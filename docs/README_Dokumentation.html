@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<title>Roboterarm – Dokumentation</title>
+<style>
+body { font-family: -apple-system, 'Segoe UI', sans-serif; max-width: 900px; margin: 40px auto; padding: 0 20px; line-height: 1.6; color: #333; }
+h1 { border-bottom: 2px solid #2563eb; padding-bottom: 10px; }
+h2 { border-bottom: 1px solid #ddd; padding-bottom: 5px; margin-top: 40px; }
+h3 { color: #1e40af; }
+code { background: #f1f5f9; padding: 2px 6px; border-radius: 3px; font-size: 0.9em; }
+pre { background: #1e293b; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; }
+pre code { background: none; color: inherit; }
+table { border-collapse: collapse; width: 100%; margin: 16px 0; }
+th, td { border: 1px solid #ddd; padding: 8px 12px; text-align: left; }
+th { background: #f8fafc; font-weight: 600; }
+tr:nth-child(even) { background: #f8fafc; }
+blockquote { border-left: 4px solid #f59e0b; background: #fffbeb; padding: 12px 16px; margin: 16px 0; }
+blockquote p { margin: 0; }
+.warning { border-left-color: #ef4444; background: #fef2f2; }
+@media print { body { max-width: 100%; margin: 20px; } pre { white-space: pre-wrap; } }
+</style>
+</head>
+<body>
+
+<h1>6-Achs-Roboterarm – ESS17-RS / Modbus RTU / NVIDIA Jetson</h1>
+
+<h2>Projektübersicht</h2>
+<p>Mobiler Pick-and-Place-Roboter mit 6 Freiheitsgraden zum Erkennen, Greifen, Anheben und Ablegen von Objekten.</p>
+
+<table>
+<tr><th>Eigenschaft</th><th>Wert</th></tr>
+<tr><td><strong>Steuerung</strong></td><td>NVIDIA Jetson (Bildverarbeitung, IK, Modbus-Master)</td></tr>
+<tr><td><strong>Antriebe</strong></td><td>6 × ESS17-RS Closed-Loop-Schrittmotoren</td></tr>
+<tr><td><strong>Kommunikation</strong></td><td>RS485 / Modbus RTU, 115200 Baud, 8N1</td></tr>
+<tr><td><strong>Software</strong></td><td>Python 3.10+ (pymodbus, NumPy, SciPy, Tkinter)</td></tr>
+<tr><td><strong>ROS2</strong></td><td>Foxy Fitzroy (optional)</td></tr>
+</table>
+
+<p><strong>Kein Teensy / Arduino erforderlich!</strong> Die ESS17-RS Motoren besitzen einen integrierten Closed-Loop-Treiber mit Modbus-RTU-Interface.</p>
+
+<h2>Systemarchitektur</h2>
+<pre><code>┌─────────────────────────────────────────────────────────────┐
+│  NVIDIA Jetson                                               │
+│                                                              │
+│  gui.py → robot_controller.py → motor.py → modbus_comm.py  │
+│                    ↕                                         │
+│           kinematics.py / collision.py / trajectory.py       │
+│                                                              │
+│  [Optional: ROS2 Node → importiert robot_controller.py]     │
+└──────────────────────────┬──────────────────────────────────┘
+                           │ USB (isoliert)
+                    USB-RS485-Adapter
+                           │
+            RS485-Bus (A+ / B- / RGND), Daisy-Chain
+                           │
+    ┌──────┬──────┬──────┬──────┬──────┬──────┐
+  ESS17  ESS17  ESS17  ESS17  ESS17  ESS17  [120Ω]
+  Adr.1  Adr.2  Adr.3  Adr.4  Adr.5  Adr.6
+  Basis  Schulter Ellb.  H.Rot  H.Kipp Flansch
+</code></pre>
+
+<h2>Projektstruktur</h2>
+<pre><code>Roboterarm/
+├── README.md
+├── host/                          # Python-Steuerung
+│   ├── robot_config.yaml          # ⚙️ HIER ANPASSEN!
+│   ├── config.py                  # YAML-Loader + Konstanten
+│   ├── modbus_comm.py             # RS485/Modbus RTU
+│   ├── motor.py                   # Einzelmotor-Abstraktion
+│   ├── robot_controller.py        # 6-Achs-Koordination + State Machine
+│   ├── kinematics.py              # Vorwärts-/Inverse Kinematik
+│   ├── collision.py               # Selbstkollisionsprüfung
+│   ├── trajectory.py              # Trajektorienplanung
+│   ├── gui.py                     # Tkinter-GUI (Hauptprogramm)
+│   ├── requirements.txt           # Abhängigkeiten
+│   ├── teach_points.json          # Gespeicherte Positionen
+│   ├── logs/roboterarm.log        # Logdatei
+│   └── tests/test_core.py         # Unit-Tests
+│
+└── ros2_ws/src/roboterarm_ros2/   # ROS2 Foxy Node
+    ├── launch/roboterarm_launch.py
+    ├── config/roboterarm_params.yaml
+    └── roboterarm_ros2/
+        ├── robot_node.py          # Haupt-Node
+        └── joint_commander.py     # CLI-Hilfstool
+</code></pre>
+
+<h2>Inbetriebnahme</h2>
+
+<h3>Phase 1: Hardware</h3>
+<ol>
+<li>Motoren adressieren (DIP-Schalter → Adresse 1–6)</li>
+<li>RS485 Daisy-Chain verdrahten (A+/B-/GND)</li>
+<li>120Ω Terminierung am letzten Motor</li>
+<li>USB-RS485-Adapter (isoliert!) an Jetson</li>
+<li><strong>Hardware-Not-Aus installieren und testen!</strong></li>
+</ol>
+
+<h3>Phase 2: Software</h3>
+<pre><code>cd ~/roboterarm/host
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt</code></pre>
+
+<h3>Phase 3: Konfiguration anpassen ⚙️</h3>
+<p>Datei: <code>host/robot_config.yaml</code></p>
+
+<table>
+<tr><th>Parameter</th><th>Muss angepasst werden?</th><th>Wie ermitteln?</th></tr>
+<tr><td><code>serial.port</code></td><td>✅ JA</td><td><code>ls /dev/ttyUSB*</code></td></tr>
+<tr><td><code>joints[].gear_ratio</code></td><td>✅ JA</td><td>Getriebe-Datenblatt oder messen</td></tr>
+<tr><td><code>joints[].limit_neg/pos</code></td><td>✅ JA</td><td>Mechanische Endlagen ausmessen</td></tr>
+<tr><td><code>joints[].homing_mode</code></td><td>✅ JA</td><td>Je nach Referenzsensor (0–4)</td></tr>
+<tr><td><code>dh_parameters</code></td><td>✅ JA</td><td>Armlängen in Metern ausmessen</td></tr>
+<tr><td><code>collision.segment_radii</code></td><td>⚠️ nachmessen</td><td>Durchmesser / 2 in Metern</td></tr>
+<tr><td><code>speed.*</code></td><td>○ optional</td><td>Standardwerte meist OK</td></tr>
+</table>
+
+<blockquote class="warning">
+<p>⚠️ <strong>GETRIEBE-ÜBERSETZUNG</strong>: Falsche <code>gear_ratio</code> → falsche Winkel → Crash-Gefahr! Dreimal prüfen!</p>
+</blockquote>
+
+<h3>Phase 4: Kommunikation testen</h3>
+<pre><code>python3 -c "
+from modbus_comm import ModbusConnection
+conn = ModbusConnection()
+conn.connect('/dev/ttyUSB0')
+found = conn.scan_bus()
+print(f'Gefundene Motoren: {found}')
+conn.disconnect()
+"</code></pre>
+<p>Erwartete Ausgabe: <code>Gefundene Motoren: [1, 2, 3, 4, 5, 6]</code></p>
+
+<h3>Phase 5: GUI starten</h3>
+<pre><code>python3 gui.py</code></pre>
+<p>Workflow: Verbinden → Homing → Slider einstellen → Alle fahren</p>
+
+<h2>State Machine (Zustandsautomat)</h2>
+<pre><code>DISCONNECTED → CONNECTED → ENABLING → ENABLED → HOMING → READY ⇄ MOVING
+                                                                  ↗
+     Jeder Zustand kann → ERROR oder → STOPPED (NOTAUS)
+</code></pre>
+
+<h2>ROS2 Integration (Foxy)</h2>
+<pre><code>cd ~/roboterarm/ros2_ws
+source /opt/ros/foxy/setup.bash
+colcon build --packages-select roboterarm_ros2
+source install/setup.bash
+ros2 launch roboterarm_ros2 roboterarm_launch.py auto_connect:=true</code></pre>
+
+<table>
+<tr><th>Typ</th><th>Name</th><th>Beschreibung</th></tr>
+<tr><td>Pub</td><td>~/joint_states</td><td>Ist-Winkel (rad, 10 Hz)</td></tr>
+<tr><td>Pub</td><td>~/tcp_position</td><td>TCP xyz (m)</td></tr>
+<tr><td>Pub</td><td>~/robot_state</td><td>State Machine Status</td></tr>
+<tr><td>Sub</td><td>~/joint_command</td><td>Zielwinkel (rad)</td></tr>
+<tr><td>Sub</td><td>~/cartesian_command</td><td>Ziel xyz (m)</td></tr>
+<tr><td>Srv</td><td>~/enable</td><td>Motoren ein</td></tr>
+<tr><td>Srv</td><td>~/home</td><td>Referenzfahrt</td></tr>
+<tr><td>Srv</td><td>~/emergency_stop</td><td>NOTAUS</td></tr>
+</table>
+
+<h2>Sicherheitshinweise</h2>
+<blockquote class="warning">
+<p>⚠️ <strong>Hardware-Not-Aus ist PFLICHT!</strong> Software-Stop ist kein Personenschutz.<br>
+Bei Erstinbetriebnahme IMMER Testmodus verwenden (max 10°/s).<br>
+Niemals in den Arbeitsbereich greifen während Motoren bestromt sind.</p>
+</blockquote>
+
+<h2>Fehlerbehebung</h2>
+<table>
+<tr><th>Problem</th><th>Lösung</th></tr>
+<tr><td>Keine Motoren gefunden</td><td>Port, Baudrate, A/B-Verdrahtung, Terminierung, 24V prüfen</td></tr>
+<tr><td>Falsche Positionen</td><td><code>gear_ratio</code> in YAML prüfen!</td></tr>
+<tr><td>Motor-Alarm</td><td>Mechanische Blockade? Last zu hoch? → Clear Error → Enable</td></tr>
+<tr><td>Homing schlägt fehl</td><td>ESS-RS-I/O als Origin/Homing konfigurieren, <code>homing_mode</code> aus Herstellerhandbuch prüfen und erst dann <code>external_input_confirmed</code> setzen</td></tr>
+<tr><td>Verbindung bricht ab</td><td>Kabelqualität, Schirmung, Terminierung prüfen</td></tr>
+</table>
+
+<hr>
+<p><em>Stand: Mai 2026</em></p>
+</body>
+</html>

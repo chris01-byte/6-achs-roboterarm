@@ -1,0 +1,112 @@
+# =============================================================================
+# Roboterarm Hardware-Konfiguration
+# =============================================================================
+# Diese Datei enthält alle hardwareabhängigen Parameter.
+# Kann ohne Python-Kenntnisse angepasst werden.
+# Nach Änderung: Programm neu starten.
+# =============================================================================
+
+# --- RS485 / Modbus RTU ---
+serial:
+  port: "/dev/ttyUSB0"          # Linux: /dev/ttyUSB0, Windows: COM3
+  baudrate: 115200
+  parity: "N"                   # N=keine, E=even, O=odd
+  stopbits: 1
+  bytesize: 8
+  timeout: 0.5                  # Sekunden
+
+# --- Modbus-Adressen der 6 Motoren ---
+joints:
+  - name: "Basis (J1)"
+    address: 1
+    gear_ratio: 50.0            # Motor:Ausgang (ANPASSEN!)
+    limit_neg: -150.0           # Grad
+    limit_pos: 150.0            # Grad
+    homing_mode: 0              # EXAKTEN Modus aus dem ESS-RS Funktionshandbuch übernehmen
+
+  - name: "Schulter (J2)"
+    address: 2
+    gear_ratio: 100.0           # Höchste Übersetzung (höchste Last)
+    limit_neg: -150.0
+    limit_pos: 150.0
+    homing_mode: 0
+
+  - name: "Ellbogen (J3)"
+    address: 3
+    gear_ratio: 80.0
+    limit_neg: -150.0
+    limit_pos: 150.0
+    homing_mode: 0
+
+  - name: "Handgelenk Rot (J4)"
+    address: 4
+    gear_ratio: 30.0
+    limit_neg: -150.0
+    limit_pos: 150.0
+    homing_mode: 0
+
+  - name: "Handgelenk Kipp (J5)"
+    address: 5
+    gear_ratio: 30.0
+    limit_neg: -150.0
+    limit_pos: 150.0
+    homing_mode: 0
+
+  - name: "Flansch (J6)"
+    address: 6
+    gear_ratio: 20.0
+    limit_neg: -150.0
+    limit_pos: 150.0
+    homing_mode: 0
+
+# --- Motor-Parameter (ESS17-RS, 24 V / RS485) ---
+motor:
+  encoder_ppr: 1000             # Hardwaredatenblatt: Encoderauflösung
+  # Modbus-Positionsauflösung pro Motorumdrehung. Dies ist NICHT automatisch
+  # encoder_ppr; vor dem ersten Bewegungsbetrieb mit dem Herstellerhandbuch
+  # und einer langsamen Referenzfahrt verifizieren.
+  position_units_per_rev: 3200
+  warning_angle: 155.0          # Ab hier Warnung (Grad)
+
+# --- Geschwindigkeit ---
+speed:
+  default_deg_per_sec: 30.0     # Standard-Gelenkgeschwindigkeit (°/s)
+  test_max_deg_per_sec: 10.0    # Testmodus-Limit (°/s)
+  default_accel_ms: 500         # Beschleunigungszeit (ms)
+  default_decel_ms: 500         # Verzögerungszeit (ms)
+  min_accel_ms: 100             # Minimale Rampenzeit
+  max_accel_ms: 2000            # Maximale Rampenzeit
+
+# --- Homing ---
+homing:
+  # Der externe Referenzschalter wird direkt an den 24-V-I/O des jeweiligen
+  # ESS-RS geführt. Erst true setzen, wenn dessen Eingang im Treiber per
+  # Hersteller-Software/Funktionshandbuch als Origin/Homing konfiguriert ist.
+  external_input_confirmed: false
+  speed_rpm: 20                 # Suchgeschwindigkeit
+  return_speed_rpm: 5           # Rückfahrgeschwindigkeit
+  accel_ms: 300                 # Rampenzeit beim Homing
+
+# --- Sicherheit ---
+safety:
+  watchdog_interval: 0.5        # Statusabfrage-Intervall (Sekunden)
+  comm_retries: 3               # Wiederholungsversuche bei Fehler
+  position_tolerance_pulses: 50 # Erlaubte Abweichung Soll/Ist
+  collision_check: true         # Kollisionsprüfung aktiv
+
+# --- DH-Parameter (Kinematik) ---
+# [a (m), alpha (rad), d (m), theta_offset (rad)]
+# ANPASSEN an reale Armgeometrie!
+dh_parameters:
+  - [0.0,    1.5708,  0.10,  0.0]    # J1 Basis
+  - [0.25,   0.0,     0.0,   0.0]    # J2 Schulter
+  - [0.20,   0.0,     0.0,   0.0]    # J3 Ellbogen
+  - [0.0,    1.5708,  0.0,   0.0]    # J4 Handgelenk Rot
+  - [0.0,   -1.5708,  0.0,   0.0]    # J5 Handgelenk Kipp
+  - [0.0,    0.0,     0.08,  0.0]    # J6 Flansch
+
+# --- Kollisionserkennung ---
+collision:
+  segment_radii: [0.04, 0.035, 0.03, 0.025, 0.02, 0.02]  # Meter
+  safety_margin: 0.01           # Extra-Abstand (Meter)
+  min_height: 0.02              # Mindesthöhe über Basis (Meter)

@@ -1,0 +1,22 @@
+# ROS2 Parameter für roboterarm_node
+# Verwendung aus ros2_ws: ros2 run roboterarm_ros2 robot_node --ros-args --params-file src/roboterarm_ros2/config/roboterarm_params.yaml
+
+roboterarm_node:
+  ros__parameters:
+    # Serieller Port des USB-RS485-Adapters
+    port: "/dev/ttyUSB0"
+
+    # Geschwindigkeit in °/s (wird mit speed_factor multipliziert)
+    speed_deg_s: 30.0
+
+    # Geschwindigkeitsfaktor (0.1 = 10%, 1.0 = 100%)
+    speed_factor: 0.5
+
+    # Testmodus: begrenzt Geschwindigkeit auf TEST_MAX_JOINT_SPEED_DEG_S
+    test_mode: true
+
+    # JointState Publish-Rate (Hz)
+    publish_rate_hz: 10.0
+
+    # Automatisch beim Start verbinden
+    auto_connect: false

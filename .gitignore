@@ -1,0 +1,30 @@
+# === Python ===
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+
+# === Virtuelle Umgebungen ===
+# (Das mitgelieferte .venv war ein Windows-venv und ist auf dem Jetson unbrauchbar)
+.venv/
+venv/
+env/
+
+# === Laufzeit-/Auto-Dateien ===
+host/logs/
+host/teach_points.json
+
+# === ROS2 Build-Artefakte ===
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+
+# === Betriebssystem ===
+.DS_Store
+Thumbs.db
+
+# === Editor ===
+.vscode/
+.idea/
+*.swp
