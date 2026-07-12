@@ -14,6 +14,7 @@ env/
 # === Laufzeit-/Auto-Dateien ===
 host/logs/
 host/teach_points.json
+host/gui_settings.json
 
 # === ROS2 Build-Artefakte ===
 ros2_ws/build/
