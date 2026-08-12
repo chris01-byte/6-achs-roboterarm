@@ -20,6 +20,12 @@
 Mobiler Pick-and-Place-Roboter mit 6 Freiheitsgraden zum Erkennen, Greifen,
 Anheben und Ablegen von Objekten.
 
+> **Aktueller kanonischer Stand (August 2026):** Die Hauptanwendung ist die
+> Tkinter-GUI v4 in `host/gui.py`. Frühere lokale „Zero-Versionen“ mit GUI v3
+> sind überholt. Vor der ersten Hardwarebewegung müssen die in
+> `host/robot_config.yaml` markierten Getriebe-, Grenzwert-, Homing- und
+> Geometrieparameter am realen Arm verifiziert werden.
+
 | Eigenschaft | Wert |
 |---|---|
 | **Steuerung** | NVIDIA Jetson (Bildverarbeitung, IK, Modbus-Master) |
@@ -115,8 +121,10 @@ Jetson USB → [USB-RS485-Adapter] → A+ ──┬── A+ Motor1 ── A+ Mo
 ```
 Roboterarm/
 ├── README.md                          ← Diese Datei
+├── Roboterarm-GUI starten.command     # macOS-Doppelklick-Starter
 ├── .github/
-│   └── copilot-instructions.md        # KI-Assistenten-Kontext
+│   ├── copilot-instructions.md        # KI-Assistenten-Kontext
+│   └── workflows/tests.yml            # Automatische Python-Tests
 │
 ├── host/                              # === PYTHON-STEUERUNG (Hauptanwendung) ===
 │   ├── robot_config.yaml              # ⚙️ Hardware-Konfiguration (HIER ANPASSEN!)
@@ -385,6 +393,10 @@ source .venv/bin/activate
 python3 gui.py
 ```
 
+Unter macOS kann alternativ `Roboterarm-GUI starten.command` per Doppelklick
+gestartet werden. Der Starter bevorzugt die virtuelle Umgebung `host/.venv`
+und meldet verständlich, wenn Python oder benötigte Pakete fehlen.
+
 **Workflow in der GUI:**
 1. Port eintragen → **Verbinden** klicken
 2. **Homing** durchführen (Referenzfahrt)
@@ -581,4 +593,4 @@ MIT
 
 ---
 
-*Letzte Aktualisierung: Juli 2026*
+*Letzte Aktualisierung: August 2026*

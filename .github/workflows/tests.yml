@@ -1,0 +1,38 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  python-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            host/requirements.txt
+            host/requirements-dev.txt
+
+      - name: Abhängigkeiten installieren
+        run: python -m pip install -r host/requirements-dev.txt
+
+      - name: Python-Dateien kompilieren
+        run: python -m compileall -q host ros2_ws/src/roboterarm_ros2
+
+      - name: Unit-Tests ausführen
+        working-directory: host
+        run: python -m pytest tests/ -q

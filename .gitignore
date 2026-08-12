@@ -29,3 +29,6 @@ Thumbs.db
 .vscode/
 .idea/
 *.swp
+
+# === Lokale Assistenten-Konfiguration ===
+.claude/settings.local.json
