@@ -8,10 +8,12 @@
 4. [Projektstruktur](#projektstruktur)
 5. [Software-Komponenten im Detail](#software-komponenten-im-detail)
 6. [Inbetriebnahme Schritt für Schritt](#inbetriebnahme-schritt-für-schritt)
-7. [Konfiguration anpassen](#konfiguration-anpassen)
-8. [ROS2-Integration](#ros2-integration)
-9. [Sicherheitshinweise](#sicherheitshinweise)
-10. [Fehlerbehebung](#fehlerbehebung)
+7. [Einzelachsen-Bench beim Aufbau](#einzelachsen-bench-beim-aufbau)
+8. [Installierbare Bench-Anwendung](#installierbare-bench-anwendung)
+9. [Konfiguration anpassen](#konfiguration-anpassen)
+10. [ROS2-Integration](#ros2-integration)
+11. [Sicherheitshinweise](#sicherheitshinweise)
+12. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
@@ -122,6 +124,7 @@ Jetson USB → [USB-RS485-Adapter] → A+ ──┬── A+ Motor1 ── A+ Mo
 Roboterarm/
 ├── README.md                          ← Diese Datei
 ├── Roboterarm-GUI starten.command     # macOS-Doppelklick-Starter
+├── Roboterarm-Bench starten.command   # macOS-Starter für Einzelachsen-Test
 ├── .github/
 │   ├── copilot-instructions.md        # KI-Assistenten-Kontext
 │   └── workflows/tests.yml            # Automatische Python-Tests
@@ -136,6 +139,10 @@ Roboterarm/
 │   ├── collision.py                   # Selbstkollisionsprüfung (Kapseln)
 │   ├── trajectory.py                  # Trajektorienplanung (Linear, Spline)
 │   ├── gui.py                         # Tkinter-GUI (Hauptprogramm)
+│   ├── bench_gui.py                   # Einzelachsen-Aufbau-/Diagnose-GUI
+│   ├── bench_controller.py            # Begrenzte Bench-Bewegungen
+│   ├── bus_trace.py                   # RAW-/Register-Busaufzeichnung
+│   ├── app_paths.py                   # Benutzerpfade für installierte Apps
 │   ├── requirements.txt               # Python-Abhängigkeiten
 │   ├── teach_points.json              # Gespeicherte Teach-Positionen (auto)
 │   ├── logs/                          # Log-Dateien (auto-erzeugt)
@@ -158,7 +165,14 @@ Roboterarm/
 │               └── joint_commander.py # CLI-Tool zum Testen
 │
 ├── docs/
-│   └── Roboterarm_Software_Uebersicht.md
+│   ├── Roboterarm_Software_Uebersicht.md
+│   ├── Einzelachsen_Bench.md
+│   └── Installation_Windows_Ubuntu.md
+│
+├── packaging/                         # Native Windows-/Ubuntu-Pakete
+│   ├── RoboterarmBench.spec           # Gemeinsamer PyInstaller-Build
+│   ├── windows/installer.iss           # Windows-Setup mit Desktop-Symbol
+│   └── linux/                          # DEB-Paket und App-Menü-Starter
 │
 └── firmware/                          # Historisches STEP/DIR-Experiment – nicht bauen/flashen
     └── ...
@@ -296,7 +310,7 @@ pip install -r requirements.txt
 
 ```yaml
 serial:
-  port: "/dev/ttyUSB0"       # ← Linux-Port prüfen mit: ls /dev/ttyUSB*
+  port: "auto"               # Linux /dev/ttyUSB0, Windows COM3
 
 joints:
   - name: "Basis (J1)"
@@ -403,9 +417,63 @@ und meldet verständlich, wenn Python oder benötigte Pakete fehlen.
 3. Slider auf Zielwinkel stellen → **Alle fahren**
 4. Teach-In: Position speichern unter Name → **Speichern**
 
-### Phase 7: ROS2 (optional)
+### Phase 7: Einzelachsen-Bench (optional während des Aufbaus)
+
+Siehe [Einzelachsen-Bench beim Aufbau](#einzelachsen-bench-beim-aufbau).
+
+### Phase 8: ROS2 (optional)
 
 Siehe [ROS2-Integration](#ros2-integration) weiter unten.
+
+---
+
+## Einzelachsen-Bench beim Aufbau
+
+Für frühe Bauphasen gibt es ein separates Tool, das mit **nur einem**
+angeschlossenen ESS17-RS arbeitet. Es verlangt deshalb weder sechs Motoren
+noch ein vollständiges Homing des Roboterarms.
+
+```bash
+cd ~/roboterarm/host
+source .venv/bin/activate
+python3 bench_gui.py
+```
+
+Unter macOS kann `Roboterarm-Bench starten.command` per Doppelklick verwendet
+werden.
+
+Funktionen:
+
+- frei wählbare Modbus-Adresse 1–247 und Achsprofil J1–J6;
+- einzelne langsame Schritte in Motorumdrehungen oder konfigurierten
+  Gelenkgraden;
+- begrenzte Session-Bewegungshülle um die Startposition;
+- Pendeltest zum Verteilen von Schmiermittel;
+- Blockadeerkennung über Motoralarm, Ziel-Timeout und fehlenden
+  Positionsfortschritt;
+- kontrollierter Einzelachsen-Homing-Test mit expliziter Freigabe;
+- read-only Registerdiagnose;
+- Live-Buslog mit rohen RTU-Frames und dekodierten Registeroperationen;
+- CSV-Aufzeichnung in einem dauerhaft beschreibbaren Benutzerordner.
+
+Die vollständige Bedienfolge steht in
+[`docs/Einzelachsen_Bench.md`](docs/Einzelachsen_Bench.md).
+
+## Installierbare Bench-Anwendung
+
+Die Bench steht ohne separate Python-Installation als native Anwendung bereit:
+
+- **Windows 10/11 x64:** Setup-EXE mit Startmenü- und optionalem Desktop-Symbol
+  sowie eine portable ZIP-Datei;
+- **Ubuntu 22.04+ amd64:** DEB-Paket für Intel-/AMD-PCs;
+- **Ubuntu 22.04+ arm64:** DEB-Paket für ARM-Systeme, darunter NVIDIA Jetson
+  mit JetPack 6.
+
+Die Pakete werden auf dem jeweiligen Zielbetriebssystem gebaut und führen vor
+der Bereitstellung einen Hardware-freien Selbsttest durch. Unter Ubuntu wird
+zusätzlich ein realer GUI-Start in einem virtuellen Display geprüft. Details zu
+Installation, Datenpfaden und USB-RS485-Rechten stehen in
+[`docs/Installation_Windows_Ubuntu.md`](docs/Installation_Windows_Ubuntu.md).
 
 ---
 

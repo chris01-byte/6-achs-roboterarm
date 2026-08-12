@@ -1,0 +1,165 @@
+name: Desktop-Pakete
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Paketversion ohne v-Präfix
+        required: true
+        default: "0.1.0"
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: ${{ inputs.version || '0.1.0' }}
+
+jobs:
+  windows-x64:
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 25
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            host/requirements.txt
+            host/requirements-app.txt
+
+      - name: Build-Abhängigkeiten installieren
+        run: python -m pip install -r host/requirements-app.txt
+
+      - name: Windows-Icon erzeugen
+        shell: pwsh
+        run: |
+          & magick -background none packaging/roboterarm-bench.svg -define "icon:auto-resize=256,128,64,48,32,16" packaging/roboterarm-bench.ico
+          if (-not (Test-Path packaging/roboterarm-bench.ico)) { throw "Icon wurde nicht erzeugt" }
+
+      - name: Portable EXE bauen
+        run: python -m PyInstaller --noconfirm --clean packaging/RoboterarmBench.spec
+
+      - name: EXE-Selbsttest ohne Hardware
+        shell: pwsh
+        run: |
+          $env:ROBOTERARM_BENCH_HOME = Join-Path $env:RUNNER_TEMP "bench-self-test"
+          $process = Start-Process -FilePath "dist/RoboterarmBench.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Selbsttest fehlgeschlagen: $($process.ExitCode)" }
+
+      - name: Windows-Installer bauen
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "Inno Setup wurde nicht gefunden" }
+          & $iscc "/DMyAppVersion=$env:APP_VERSION" "/DRepoRoot=$pwd" packaging/windows/installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "Installer-Build fehlgeschlagen" }
+
+      - name: Installer installieren und prüfen
+        shell: pwsh
+        run: |
+          $installer = Get-Item "release/Roboterarm-Bench-$env:APP_VERSION-Windows-x64-Setup.exe"
+          $installDir = Join-Path $env:RUNNER_TEMP "RoboterarmBenchInstall"
+          $install = Start-Process -FilePath $installer.FullName -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=$installDir" -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installation fehlgeschlagen: $($install.ExitCode)" }
+          $env:ROBOTERARM_BENCH_HOME = Join-Path $env:RUNNER_TEMP "installed-self-test"
+          $test = Start-Process -FilePath "$installDir/RoboterarmBench.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($test.ExitCode -ne 0) { throw "Installierte App ist nicht lauffähig: $($test.ExitCode)" }
+
+      - name: Portable ZIP und Prüfsummen erzeugen
+        shell: pwsh
+        run: |
+          $portable = "build/Roboterarm-Bench-Windows-x64"
+          New-Item -ItemType Directory -Force $portable | Out-Null
+          Copy-Item dist/RoboterarmBench.exe $portable
+          Copy-Item packaging/windows/README-Windows.txt $portable
+          Compress-Archive -Path "$portable/*" -DestinationPath "release/Roboterarm-Bench-$env:APP_VERSION-Windows-x64-Portable.zip" -Force
+          Get-ChildItem release -File | ForEach-Object {
+            $hash = Get-FileHash $_.FullName -Algorithm SHA256
+            "$($hash.Hash.ToLower())  $($_.Name)"
+          } | Set-Content release/SHA256SUMS-Windows-x64.txt
+
+      - name: Windows-Pakete bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roboterarm-Bench-Windows-x64
+          path: release/*
+          if-no-files-found: error
+
+  ubuntu:
+    name: Ubuntu ${{ matrix.architecture }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            architecture: amd64
+          - runner: ubuntu-22.04-arm
+            architecture: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            host/requirements.txt
+            host/requirements-app.txt
+
+      - name: Linux- und Build-Abhängigkeiten installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils python3-tk xvfb
+          python -m pip install -r host/requirements-app.txt
+
+      - name: Ubuntu-Paket bauen
+        run: |
+          test "$(dpkg --print-architecture)" = "${{ matrix.architecture }}"
+          packaging/linux/build_deb.sh "$APP_VERSION"
+
+      - name: Gebündelte Anwendung prüfen
+        run: |
+          export ROBOTERARM_BENCH_HOME="$RUNNER_TEMP/bundled-self-test"
+          dist/RoboterarmBench --self-test
+          set +e
+          timeout 8s xvfb-run -a dist/RoboterarmBench
+          result=$?
+          set -e
+          if [ "$result" -ne 124 ]; then
+            echo "GUI wurde unerwartet mit Status $result beendet"
+            exit 1
+          fi
+
+      - name: DEB installieren und prüfen
+        run: |
+          sudo apt-get install -y "./release/roboterarm-bench_${APP_VERSION}_${{ matrix.architecture }}.deb"
+          export ROBOTERARM_BENCH_HOME="$RUNNER_TEMP/installed-self-test"
+          /opt/roboterarm-bench/RoboterarmBench --self-test
+          desktop-file-validate /usr/share/applications/de.chris01.roboterarm-bench.desktop
+
+      - name: Prüfsumme erzeugen
+        run: |
+          cd release
+          sha256sum "roboterarm-bench_${APP_VERSION}_${{ matrix.architecture }}.deb" > "SHA256SUMS-Ubuntu-${{ matrix.architecture }}.txt"
+
+      - name: Ubuntu-Paket bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roboterarm-Bench-Ubuntu-${{ matrix.architecture }}
+          path: release/*
+          if-no-files-found: error
