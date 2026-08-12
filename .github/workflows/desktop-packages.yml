@@ -1,6 +1,8 @@
 name: Desktop-Pakete
 
 on:
+  pull_request:
+    branches: [master]
   workflow_dispatch:
     inputs:
       version:
@@ -13,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  APP_VERSION: ${{ inputs.version }}
+  APP_VERSION: ${{ inputs.version || '0.1.0' }}
 
 jobs:
   windows-x64:
