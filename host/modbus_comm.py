@@ -19,13 +19,18 @@ Protokoll:
 import time
 import threading
 import logging
-from typing import Optional, List
+from typing import Iterable, Optional, List
 
 from pymodbus.client import ModbusSerialClient
 from config import (
     SERIAL_PORT, BAUDRATE, PARITY, STOPBITS, BYTESIZE,
     MODBUS_TIMEOUT, COMM_TIMEOUT_MAX_RETRIES
 )
+
+try:
+    from bus_trace import BusTraceRecorder
+except ImportError:  # pragma: no cover - nur für isolierte Legacy-Imports
+    BusTraceRecorder = None
 
 logger = logging.getLogger(__name__)
 
@@ -45,12 +50,45 @@ class ModbusConnection:
         conn.disconnect()
     """
 
-    def __init__(self, port: str = None, baudrate: int = None):
+    def __init__(
+        self,
+        port: str = None,
+        baudrate: int = None,
+        trace_recorder: Optional["BusTraceRecorder"] = None,
+    ):
         self.port = port or SERIAL_PORT
         self.baudrate = baudrate or BAUDRATE
         self.client: Optional[ModbusSerialClient] = None
         self.connected = False
         self._lock = threading.Lock()
+        self.trace_recorder = trace_recorder
+
+    def _trace_operation(
+        self,
+        direction: str,
+        operation: str,
+        *,
+        slave_id: int = None,
+        address: int = None,
+        values=None,
+        message: str = "",
+        success: bool = True,
+    ):
+        if self.trace_recorder is not None:
+            self.trace_recorder.record_operation(
+                direction,
+                operation,
+                slave_id=slave_id,
+                address=address,
+                values=values,
+                message=message,
+                success=success,
+            )
+
+    def _trace_packet(self, sending: bool, payload: bytes) -> bytes:
+        if self.trace_recorder is None:
+            return payload
+        return self.trace_recorder.record_raw(sending, payload)
 
     def connect(self, port: str = None) -> bool:
         """
@@ -69,7 +107,7 @@ class ModbusConnection:
         if port:
             self.port = port
 
-        self.client = ModbusSerialClient(
+        client_kwargs = dict(
             port=self.port,
             baudrate=self.baudrate,
             parity=PARITY,
@@ -77,6 +115,9 @@ class ModbusConnection:
             bytesize=BYTESIZE,
             timeout=MODBUS_TIMEOUT,
         )
+        if self.trace_recorder is not None:
+            client_kwargs["trace_packet"] = self._trace_packet
+        self.client = ModbusSerialClient(**client_kwargs)
 
         if not self.client.connect():
             raise ConnectionError(
@@ -85,6 +126,10 @@ class ModbusConnection:
             )
 
         self.connected = True
+        if self.trace_recorder is not None:
+            self.trace_recorder.record_info(
+                f"Verbunden: {self.port} @ {self.baudrate} Baud"
+            )
         logger.info(f"RS485-Verbindung hergestellt auf {self.port} @ {self.baudrate} Baud")
         return True
 
@@ -93,6 +138,8 @@ class ModbusConnection:
         if self.client:
             self.client.close()
         self.connected = False
+        if self.trace_recorder is not None:
+            self.trace_recorder.record_info("RS485-Verbindung getrennt")
         logger.info("RS485-Verbindung getrennt")
 
     def _check_connected(self):
@@ -133,11 +180,20 @@ class ModbusConnection:
                         )
                         time.sleep(0.05)
                         continue
-                    return result.registers[0]
+                    value = result.registers[0]
+                    self._trace_operation(
+                        "RX", "Read Holding Register", slave_id=slave_id,
+                        address=address, values=[value],
+                    )
+                    return value
                 except Exception as e:
                     logger.warning(f"Kommunikationsfehler: {e} (Versuch {attempt+1})")
                     time.sleep(0.05)
 
+        self._trace_operation(
+            "ERROR", "Read Holding Register", slave_id=slave_id,
+            address=address, message="Keine gültige Antwort", success=False,
+        )
         raise ConnectionError(
             f"Register 0x{address:04X} von Achse {slave_id} nicht lesbar "
             f"nach {COMM_TIMEOUT_MAX_RETRIES} Versuchen"
@@ -170,11 +226,22 @@ class ModbusConnection:
                         )
                         time.sleep(0.05)
                         continue
-                    return list(result.registers)
+                    values = list(result.registers)
+                    self._trace_operation(
+                        "RX", "Read Holding Registers", slave_id=slave_id,
+                        address=address, values=values,
+                        message=f"count={count}",
+                    )
+                    return values
                 except Exception as e:
                     logger.warning(f"Kommunikationsfehler: {e} (Versuch {attempt+1})")
                     time.sleep(0.05)
 
+        self._trace_operation(
+            "ERROR", "Read Holding Registers", slave_id=slave_id,
+            address=address, message=f"count={count}; keine gültige Antwort",
+            success=False,
+        )
         raise ConnectionError(
             f"Register ab 0x{address:04X} von Achse {slave_id} nicht lesbar"
         )
@@ -206,11 +273,20 @@ class ModbusConnection:
                         )
                         time.sleep(0.05)
                         continue
+                    self._trace_operation(
+                        "TX", "Write Single Register", slave_id=slave_id,
+                        address=address, values=[value],
+                    )
                     return True
                 except Exception as e:
                     logger.warning(f"Kommunikationsfehler: {e} (Versuch {attempt+1})")
                     time.sleep(0.05)
 
+        self._trace_operation(
+            "ERROR", "Write Single Register", slave_id=slave_id,
+            address=address, values=[value], message="Schreiben fehlgeschlagen",
+            success=False,
+        )
         raise ConnectionError(
             f"Register 0x{address:04X} auf Achse {slave_id} nicht beschreibbar"
         )
@@ -244,11 +320,20 @@ class ModbusConnection:
                         )
                         time.sleep(0.05)
                         continue
+                    self._trace_operation(
+                        "TX", "Write Multiple Registers", slave_id=slave_id,
+                        address=address, values=values,
+                    )
                     return True
                 except Exception as e:
                     logger.warning(f"Kommunikationsfehler: {e} (Versuch {attempt+1})")
                     time.sleep(0.05)
 
+        self._trace_operation(
+            "ERROR", "Write Multiple Registers", slave_id=slave_id,
+            address=address, values=values, message="Schreiben fehlgeschlagen",
+            success=False,
+        )
         raise ConnectionError(
             f"Register ab 0x{address:04X} auf Achse {slave_id} nicht beschreibbar"
         )
@@ -314,15 +399,19 @@ class ModbusConnection:
         except ConnectionError:
             return False
 
-    def scan_bus(self) -> List[int]:
+    def scan_bus(self, addresses: Iterable[int] = range(1, 7)) -> List[int]:
         """
-        Scannt den Bus nach antwortenden Motoren (Adressen 1-6).
+        Scannt den Bus nach antwortenden Motoren.
         
         Returns:
             Liste der gefundenen Modbus-Adressen
         """
+        address_list = list(addresses)
+        if any(isinstance(addr, bool) or not isinstance(addr, int)
+               or not 1 <= addr <= 247 for addr in address_list):
+            raise ValueError("Modbus-Adressen müssen zwischen 1 und 247 liegen.")
         found = []
-        for addr in range(1, 7):
+        for addr in address_list:
             if self.ping(addr):
                 found.append(addr)
                 logger.info(f"Motor auf Adresse {addr} gefunden")
