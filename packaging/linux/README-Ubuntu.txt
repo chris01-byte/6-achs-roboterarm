@@ -1,9 +1,12 @@
-Roboterarm Bench für Ubuntu
-===========================
+Roboterarm Bench für Ubuntu 22.04 oder neuer
+============================================
 
 PAKET AUSWÄHLEN
 - amd64: normale Intel-/AMD-PCs
-- arm64: ARM-Systeme wie NVIDIA Jetson
+- arm64: ARM-Systeme wie NVIDIA Jetson mit JetPack 6
+
+JetPack 5 und andere Ubuntu-20.04-Systeme benötigen einen eigenen, auf
+Ubuntu 20.04 basierenden Build.
 
 INSTALLATION
 Die .deb-Datei doppelt anklicken und mit der Ubuntu-Anwendungsverwaltung

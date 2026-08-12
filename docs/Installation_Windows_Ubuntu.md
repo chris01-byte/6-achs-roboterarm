@@ -27,12 +27,16 @@ Benutzerdaten:
 - Konfiguration: `%APPDATA%\Roboterarm Bench\robot_config.yaml`
 - Programm- und Buslogs: `%LOCALAPPDATA%\Roboterarm Bench\logs`
 
-## Ubuntu auf PC oder Jetson
+## Ubuntu 22.04+ auf PC oder Jetson
 
 Das passende DEB auswählen:
 
 - `amd64` für übliche Intel-/AMD-PCs;
-- `arm64` für ARM-Systeme, insbesondere NVIDIA Jetson.
+- `arm64` für ARM-Systeme, insbesondere NVIDIA Jetson mit JetPack 6.
+
+Die Pakete werden auf Ubuntu 22.04 gebaut. Ein Jetson mit JetPack 5 oder eine
+andere Ubuntu-20.04-Installation benötigt einen separat darauf basierenden
+Build; das hier angebotene Paket ist dafür nicht vorgesehen.
 
 Die Datei kann mit der Ubuntu-Anwendungsverwaltung geöffnet oder im Terminal
 installiert werden:

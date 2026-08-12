@@ -465,8 +465,9 @@ Die Bench steht ohne separate Python-Installation als native Anwendung bereit:
 
 - **Windows 10/11 x64:** Setup-EXE mit Startmenü- und optionalem Desktop-Symbol
   sowie eine portable ZIP-Datei;
-- **Ubuntu amd64:** DEB-Paket für Intel-/AMD-PCs;
-- **Ubuntu arm64:** DEB-Paket für ARM-Systeme wie NVIDIA Jetson.
+- **Ubuntu 22.04+ amd64:** DEB-Paket für Intel-/AMD-PCs;
+- **Ubuntu 22.04+ arm64:** DEB-Paket für ARM-Systeme, darunter NVIDIA Jetson
+  mit JetPack 6.
 
 Die Pakete werden auf dem jeweiligen Zielbetriebssystem gebaut und führen vor
 der Bereitstellung einen Hardware-freien Selbsttest durch. Unter Ubuntu wird
