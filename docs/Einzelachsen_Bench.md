@@ -17,6 +17,10 @@ python3 bench_gui.py
 Unter macOS kann anschließend `Roboterarm-Bench starten.command` im
 Projektordner doppelt angeklickt werden.
 
+Für Windows und Ubuntu gibt es installierbare Pakete, die weder Python noch
+eine virtuelle Umgebung benötigen. Siehe
+[`Installation_Windows_Ubuntu.md`](Installation_Windows_Ubuntu.md).
+
 ## Empfohlener Ablauf für ein neues Segment
 
 1. Nur das zu prüfende Segment mechanisch abstützen und den Hardware-Not-Aus
@@ -32,7 +36,9 @@ Projektordner doppelt angeklickt werden.
 6. Mit `− Schritt` und `+ Schritt` beide Richtungen einzeln prüfen.
 7. Für Schmiermittel den Pendeltest mit kleiner Amplitude und wenigen Zyklen
    starten. Erst nach einem erfolgreichen Durchlauf schrittweise erhöhen.
-8. Busaufzeichnung stoppen. Die CSV liegt unter `host/logs/`.
+8. Busaufzeichnung stoppen. Die GUI zeigt den vollständigen Speicherpfad an.
+   Im Quellcodebetrieb liegt die CSV im Benutzer-Logordner, ebenso wie bei
+   installierten Anwendungen.
 
 ## Bewegungseinheiten
 

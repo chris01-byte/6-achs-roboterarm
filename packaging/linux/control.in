@@ -1,0 +1,10 @@
+Package: roboterarm-bench
+Version: @VERSION@
+Section: devel
+Priority: optional
+Architecture: @ARCHITECTURE@
+Maintainer: 6-Achs-Roboterarm Projekt
+Depends: libc6 (>= 2.35), libx11-6, libxext6, libxrender1, libxft2, libfontconfig1
+Description: Einzelachsen-Inbetriebnahme für ESS17-RS-Antriebe
+ Grafische Bench-Anwendung zum Bewegen, Homing-Testen und Protokollieren
+ einzelner Modbus-RTU-Antriebe während des mechanischen Roboterarm-Aufbaus.

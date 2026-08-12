@@ -21,6 +21,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from app_paths import log_dir
+
 
 @dataclass(frozen=True)
 class BusTraceEvent:
@@ -157,10 +159,8 @@ class BusTraceRecorder:
             if self._csv_file is not None:
                 return self._recording_path
             if path is None:
-                log_dir = Path(__file__).parent / "logs"
-                log_dir.mkdir(parents=True, exist_ok=True)
                 stamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
-                path = log_dir / f"bus_trace_{stamp}.csv"
+                path = log_dir() / f"bus_trace_{stamp}.csv"
             path = Path(path).expanduser().resolve()
             path.parent.mkdir(parents=True, exist_ok=True)
             self._csv_file = path.open("w", newline="", encoding="utf-8")

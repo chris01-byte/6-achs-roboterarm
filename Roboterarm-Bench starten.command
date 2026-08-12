@@ -24,7 +24,7 @@ if ! "$PYTHON_BIN" -c "import sys; raise SystemExit(0 if sys.version_info >= (3,
     exit 1
 fi
 
-if ! "$PYTHON_BIN" -c "import tkinter, numpy, scipy, yaml, pymodbus" 2>/dev/null; then
+if ! "$PYTHON_BIN" -c "import tkinter, numpy, scipy, yaml, pymodbus, serial" 2>/dev/null; then
     echo "Fehler: Python-Abhängigkeiten fehlen."
     echo "Bitte zuerst im Projektordner ausführen:"
     echo "  cd host"

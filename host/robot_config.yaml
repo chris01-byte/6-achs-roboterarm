@@ -8,7 +8,7 @@
 
 # --- RS485 / Modbus RTU ---
 serial:
-  port: "/dev/ttyUSB0"          # Linux: /dev/ttyUSB0, Windows: COM3
+  port: "auto"                  # automatisch: Linux /dev/ttyUSB0, Windows COM3
   baudrate: 115200
   parity: "N"                   # N=keine, E=even, O=odd
   stopbits: 1

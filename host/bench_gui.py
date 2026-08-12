@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import logging
 import queue
+import sys
 import threading
 import tkinter as tk
-from pathlib import Path
 from tkinter import messagebox, ttk
 
+from app_paths import active_config_path, log_dir
 from bench_controller import BenchCancelled, BenchController, BenchState
 from bus_trace import BusTraceRecorder
 from config import (
@@ -583,19 +584,38 @@ class BenchGUI:
 def setup_logging():
     from logging.handlers import RotatingFileHandler
 
-    log_dir = Path(__file__).parent / "logs"
-    log_dir.mkdir(exist_ok=True)
     formatter = logging.Formatter(
         "%(asctime)s [%(levelname)s] %(name)s: %(message)s")
     console = logging.StreamHandler()
     console.setFormatter(formatter)
     file_handler = RotatingFileHandler(
-        log_dir / "bench_tool.log", maxBytes=5 * 1024 * 1024,
+        log_dir() / "bench_tool.log", maxBytes=5 * 1024 * 1024,
         backupCount=3, encoding="utf-8")
     file_handler.setFormatter(formatter)
     logging.basicConfig(level=logging.INFO, handlers=[console, file_handler])
 
 
-if __name__ == "__main__":
+def application_self_test() -> int:
+    """Prüft ein App-Bundle ohne Buszugriff oder Motorbefehle."""
+    import serial  # noqa: F401 - stellt das gebündelte RTU-Backend sicher
+
+    config_path = active_config_path()
+    if not config_path.is_file():
+        raise RuntimeError(f"Konfiguration fehlt: {config_path}")
+    target = log_dir() / ".write-test"
+    target.write_text("ok", encoding="utf-8")
+    target.unlink()
+    return 0
+
+
+def main(argv=None) -> int:
+    arguments = sys.argv[1:] if argv is None else list(argv)
+    if "--self-test" in arguments:
+        return application_self_test()
     setup_logging()
     BenchGUI().run()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

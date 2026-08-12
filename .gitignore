@@ -15,6 +15,10 @@ env/
 host/logs/
 host/teach_points.json
 host/gui_settings.json
+/build/
+/dist/
+/release/
+packaging/roboterarm-bench.ico
 
 # === ROS2 Build-Artefakte ===
 ros2_ws/build/

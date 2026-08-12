@@ -9,10 +9,11 @@
 5. [Software-Komponenten im Detail](#software-komponenten-im-detail)
 6. [Inbetriebnahme Schritt für Schritt](#inbetriebnahme-schritt-für-schritt)
 7. [Einzelachsen-Bench beim Aufbau](#einzelachsen-bench-beim-aufbau)
-8. [Konfiguration anpassen](#konfiguration-anpassen)
-9. [ROS2-Integration](#ros2-integration)
-10. [Sicherheitshinweise](#sicherheitshinweise)
-11. [Fehlerbehebung](#fehlerbehebung)
+8. [Installierbare Bench-Anwendung](#installierbare-bench-anwendung)
+9. [Konfiguration anpassen](#konfiguration-anpassen)
+10. [ROS2-Integration](#ros2-integration)
+11. [Sicherheitshinweise](#sicherheitshinweise)
+12. [Fehlerbehebung](#fehlerbehebung)
 
 ---
 
@@ -141,6 +142,7 @@ Roboterarm/
 │   ├── bench_gui.py                   # Einzelachsen-Aufbau-/Diagnose-GUI
 │   ├── bench_controller.py            # Begrenzte Bench-Bewegungen
 │   ├── bus_trace.py                   # RAW-/Register-Busaufzeichnung
+│   ├── app_paths.py                   # Benutzerpfade für installierte Apps
 │   ├── requirements.txt               # Python-Abhängigkeiten
 │   ├── teach_points.json              # Gespeicherte Teach-Positionen (auto)
 │   ├── logs/                          # Log-Dateien (auto-erzeugt)
@@ -164,7 +166,13 @@ Roboterarm/
 │
 ├── docs/
 │   ├── Roboterarm_Software_Uebersicht.md
-│   └── Einzelachsen_Bench.md
+│   ├── Einzelachsen_Bench.md
+│   └── Installation_Windows_Ubuntu.md
+│
+├── packaging/                         # Native Windows-/Ubuntu-Pakete
+│   ├── RoboterarmBench.spec           # Gemeinsamer PyInstaller-Build
+│   ├── windows/installer.iss           # Windows-Setup mit Desktop-Symbol
+│   └── linux/                          # DEB-Paket und App-Menü-Starter
 │
 └── firmware/                          # Historisches STEP/DIR-Experiment – nicht bauen/flashen
     └── ...
@@ -302,7 +310,7 @@ pip install -r requirements.txt
 
 ```yaml
 serial:
-  port: "/dev/ttyUSB0"       # ← Linux-Port prüfen mit: ls /dev/ttyUSB*
+  port: "auto"               # Linux /dev/ttyUSB0, Windows COM3
 
 joints:
   - name: "Basis (J1)"
@@ -446,10 +454,25 @@ Funktionen:
 - kontrollierter Einzelachsen-Homing-Test mit expliziter Freigabe;
 - read-only Registerdiagnose;
 - Live-Buslog mit rohen RTU-Frames und dekodierten Registeroperationen;
-- CSV-Aufzeichnung unter `host/logs/`.
+- CSV-Aufzeichnung in einem dauerhaft beschreibbaren Benutzerordner.
 
 Die vollständige Bedienfolge steht in
 [`docs/Einzelachsen_Bench.md`](docs/Einzelachsen_Bench.md).
+
+## Installierbare Bench-Anwendung
+
+Die Bench steht ohne separate Python-Installation als native Anwendung bereit:
+
+- **Windows 10/11 x64:** Setup-EXE mit Startmenü- und optionalem Desktop-Symbol
+  sowie eine portable ZIP-Datei;
+- **Ubuntu amd64:** DEB-Paket für Intel-/AMD-PCs;
+- **Ubuntu arm64:** DEB-Paket für ARM-Systeme wie NVIDIA Jetson.
+
+Die Pakete werden auf dem jeweiligen Zielbetriebssystem gebaut und führen vor
+der Bereitstellung einen Hardware-freien Selbsttest durch. Unter Ubuntu wird
+zusätzlich ein realer GUI-Start in einem virtuellen Display geprüft. Details zu
+Installation, Datenpfaden und USB-RS485-Rechten stehen in
+[`docs/Installation_Windows_Ubuntu.md`](docs/Installation_Windows_Ubuntu.md).
 
 ---
 

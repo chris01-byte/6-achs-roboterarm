@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Roboterarm Bench
+GenericName=Einzelachsen-Inbetriebnahme
+Comment=ESS17-RS-Antriebe einzeln testen, bewegen und protokollieren
+Exec=/opt/roboterarm-bench/RoboterarmBench
+Icon=de.chris01.roboterarm-bench
+Terminal=false
+Categories=Development;Engineering;
+Keywords=Roboter;Robot;Modbus;RS485;Servo;Motor;
+StartupNotify=true
+StartupWMClass=RoboterarmBench

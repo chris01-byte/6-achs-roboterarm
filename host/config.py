@@ -8,15 +8,16 @@ Fallback: Wenn YAML nicht gefunden wird, werden Standardwerte verwendet.
 """
 
 import os
+
 import numpy as np
-from pathlib import Path
 from typing import Dict, Any
+
+from app_paths import active_config_path
 
 # =============================================================================
 # YAML laden
 # =============================================================================
-_CONFIG_DIR = Path(__file__).parent
-_YAML_PATH = _CONFIG_DIR / "robot_config.yaml"
+_YAML_PATH = active_config_path()
 
 
 def _load_yaml() -> Dict[str, Any]:
@@ -48,8 +49,16 @@ _cfg = _load_yaml()
 # =============================================================================
 # RS485 / Modbus RTU Verbindungsparameter
 # =============================================================================
+def _resolve_serial_port(configured_port=None, *, platform_name=None) -> str:
+    value = "auto" if configured_port is None else str(configured_port).strip()
+    if value.lower() != "auto":
+        return value
+    current_platform = os.name if platform_name is None else platform_name
+    return "COM3" if current_platform == "nt" else "/dev/ttyUSB0"
+
+
 _serial = _cfg.get("serial", {})
-SERIAL_PORT = _serial.get("port", "/dev/ttyUSB0")
+SERIAL_PORT = _resolve_serial_port(_serial.get("port", "auto"))
 BAUDRATE = _serial.get("baudrate", 115200)
 PARITY = _serial.get("parity", "N")
 STOPBITS = _serial.get("stopbits", 1)
